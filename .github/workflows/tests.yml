@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest pytest-cov coveralls ruff
+          python -m pip install pytest pytest-cov ruff
           pip install . '${{ matrix.pandas-version }}'
       - name: Run default linting script
         run: |

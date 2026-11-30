@@ -33,6 +33,7 @@ _HASHED_ELEMENTS_PER_END = 4
 
 def _bind_clone_args(cls, kwargs):
     """Adapt and validate ``kwargs`` against ``cls``'s constructor signature."""
+    kwargs = dict(kwargs)
     signature = inspect.signature(cls)
     parameters = signature.parameters
     args = []

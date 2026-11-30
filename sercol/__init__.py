@@ -14,6 +14,6 @@
 
 from .collection import Collection
 
-__version__ = "1.2.2"
+__version__ = "1.2.3"
 
 __all__ = ["Collection", "__version__"]
