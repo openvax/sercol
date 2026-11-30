@@ -10,6 +10,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Core ``Collection`` class with grouping, filtering, and serialization."""
+
 import inspect
 import numbers
 import os.path
@@ -27,6 +29,43 @@ _SCALAR_TYPES = (str, bytes, numbers.Number, type(None))
 
 # Number of elements from each end of a collection which __hash__() looks at.
 _HASHED_ELEMENTS_PER_END = 4
+
+
+def _bind_clone_args(cls, kwargs):
+    """Adapt and validate ``kwargs`` against ``cls``'s constructor signature."""
+    signature = inspect.signature(cls)
+    parameters = signature.parameters
+    args = []
+    first = next(iter(parameters.values()), None)
+    if (
+            "elements" in kwargs and
+            "elements" not in parameters and
+            first is not None and
+            first.name not in kwargs and
+            first.default is first.empty and
+            first.kind in (
+                first.POSITIONAL_ONLY,
+                first.POSITIONAL_OR_KEYWORD)):
+        args.append(kwargs.pop("elements"))
+    if not any(p.kind is p.VAR_KEYWORD for p in parameters.values()):
+        for name in _OPTIONAL_STATE:
+            if name in kwargs and name not in parameters:
+                del kwargs[name]
+    try:
+        signature.bind(*args, **kwargs)
+    except TypeError as error:
+        raise TypeError(
+            "Can't clone %s: its constructor %s%s doesn't fit the arguments "
+            "(%s) which clone_with_new_elements() passes (%s). Override "
+            "clone_with_new_elements() in %s, or call it with "
+            "drop_keywords, rename_dict or extra_kwargs." % (
+                cls.__name__,
+                cls.__name__,
+                signature,
+                ", ".join(["<elements>"] * len(args) + sorted(kwargs)),
+                error,
+                cls.__name__)) from error
+    return args, kwargs
 
 
 class Collection(serializable.Serializable):
@@ -252,44 +291,13 @@ class Collection(serializable.Serializable):
         kwargs.update(extra_kwargs or {})
 
         cls = self.__class__
-        signature = inspect.signature(cls)
-        parameters = signature.parameters
-        args = []
-        first = next(iter(parameters.values()), None)
-        if (
-                "elements" in kwargs and
-                "elements" not in parameters and
-                first is not None and
-                first.name not in kwargs and
-                first.default is first.empty and
-                first.kind in (
-                    first.POSITIONAL_ONLY,
-                    first.POSITIONAL_OR_KEYWORD)):
-            args.append(kwargs.pop("elements"))
-        if not any(p.kind is p.VAR_KEYWORD for p in parameters.values()):
-            for name in _OPTIONAL_STATE:
-                if name in kwargs and name not in parameters:
-                    del kwargs[name]
-        try:
-            signature.bind(*args, **kwargs)
-        except TypeError as error:
-            raise TypeError(
-                "Can't clone %s: its constructor %s%s doesn't fit the arguments "
-                "(%s) which clone_with_new_elements() passes (%s). Override "
-                "clone_with_new_elements() in %s, or call it with "
-                "drop_keywords, rename_dict or extra_kwargs." % (
-                    cls.__name__,
-                    cls.__name__,
-                    signature,
-                    ", ".join(["<elements>"] * len(args) + sorted(kwargs)),
-                    error,
-                    cls.__name__)) from error
+        args, kwargs = _bind_clone_args(cls, kwargs)
         return cls(*args, **kwargs)
 
     @property
     def source(self):
         """
-        Returns the single source name for a variant collection if it is unique,
+        Returns the single source name for a collection if it is unique,
         otherwise raises an error.
         """
         if len(self.sources) == 0:
@@ -347,9 +355,9 @@ class Collection(serializable.Serializable):
     def to_string(self, limit=None):
         """
         Create a string representation of this collection, showing up to
-        `limit` items (all of them when `limit` is None).
+        ``limit`` items (all of them when ``limit`` is None).
 
-        Raises ValueError when `limit` is negative.
+        Raises ValueError when ``limit`` is negative.
         """
         if limit is not None and limit < 0:
             raise ValueError("limit must not be negative, got %r" % (limit,))
@@ -516,17 +524,17 @@ class Collection(serializable.Serializable):
         Parameters
         ----------
         key_fn : callable
-            Given an element of this collection, returns a key into `value_dict`
+            Given an element of this collection, returns a key into ``value_dict``
 
         value_dict : dict
-            Dict from keys returned by `key_fn` to float values
+            Dict from keys returned by ``key_fn`` to float values
 
         threshold : float
-            Only keep elements whose value in `value_dict` is above this
+            Only keep elements whose value in ``value_dict`` is above this
             threshold.
 
         default_value : float
-            Value to use for elements whose key is not in `value_dict`
+            Value to use for elements whose key is not in ``value_dict``
 
         Returns
         -------
@@ -545,7 +553,7 @@ class Collection(serializable.Serializable):
             value_dict,
             threshold,
             default_value=0.0):
-        """Like filter_above_threshold but `multi_key_fn` returns multiple
+        """Like ``filter_above_threshold`` but ``multi_key_fn`` returns multiple
         keys and the element is kept if any of them have a value above
         the given threshold.
 
@@ -553,17 +561,17 @@ class Collection(serializable.Serializable):
         ----------
         multi_key_fn : callable
             Given an element of this collection, returns multiple keys
-            into `value_dict`
+            into ``value_dict``
 
         value_dict : dict
-            Dict from keys returned by `multi_key_fn` to float values
+            Dict from keys returned by ``multi_key_fn`` to float values
 
         threshold : float
-            Only keep elements whose value in `value_dict` is above this
+            Only keep elements whose value in ``value_dict`` is above this
             threshold.
 
         default_value : float
-            Value to use for elements whose key is not in `value_dict`
+            Value to use for elements whose key is not in ``value_dict``
 
         Returns
         -------
@@ -571,9 +579,7 @@ class Collection(serializable.Serializable):
             A collection of the same class, as ``filter`` returns.
         """
         def filter_fn(x):
-            for key in multi_key_fn(x):
-                value = value_dict.get(key, default_value)
-                if value > threshold:
-                    return True
-            return False
+            return any(
+                value_dict.get(key, default_value) > threshold
+                for key in multi_key_fn(x))
         return self.filter(filter_fn)
