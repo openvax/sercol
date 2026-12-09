@@ -1,11 +1,18 @@
 # sercol
 
+!!! warning "Retired / Unmaintained"
+    `sercol` is no longer actively developed and its repository is archived.
+    [varcode](https://github.com/openvax/varcode) (`>=14.6.0`) maintains `Collection`
+    internally in `varcode.collection`, and [mhctools](https://github.com/openvax/mhctools)
+    (`>=4.14.6`) no longer depends on `sercol`.
+
 sercol provides `Collection`, a sequence that filters and groups while keeping
 its collection type and source metadata, and saves to JSON through
-[serializable](https://github.com/openvax/serializable). It is the base class
-for [varcode](https://github.com/openvax/varcode)'s `VariantCollection` and
-`EffectCollection` and [mhctools](https://github.com/openvax/mhctools)'
-`BindingPredictionCollection`, so their filtering and grouping behave the same.
+[serializable](https://github.com/openvax/serializable). It was previously the
+base class for [varcode](https://github.com/openvax/varcode)'s
+`VariantCollection` and `EffectCollection` (prior to `varcode 14.6.0`) and
+[mhctools](https://github.com/openvax/mhctools)' `BindingPredictionCollection`
+(prior to `mhctools 4.14.6`).
 
 ## Install
 
